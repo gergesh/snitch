@@ -14,6 +14,11 @@ func (m model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m.handleSearchKey(msg)
 	}
 
+	// export mode captures all input
+	if m.exportActive {
+		return m.handleExportKey(msg)
+	}
+
 	// kill confirmation dialog
 	if m.showKillConfirm {
 		return m.handleKillConfirmKey(msg)
@@ -47,6 +52,37 @@ func (m model) handleSearchKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	default:
 		if len(msg.String()) == 1 {
 			m.searchQuery += msg.String()
+		}
+	}
+	return m, nil
+}
+
+func (m model) handleExportKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "esc":
+		m.exportActive = false
+		m.exportFilename = ""
+	case "enter":
+		m.exportActive = false
+		if m.exportFilename != "" {
+			err := m.exportConnections(m.exportFilename)
+			if err != nil {
+				m.statusMessage = fmt.Sprintf("export failed: %v", err)
+			} else {
+				count := len(m.visibleConnections())
+				m.statusMessage = fmt.Sprintf("exported %d connections to %s", count, m.exportFilename)
+			}
+			m.exportFilename = ""
+			m.statusExpiry = time.Now().Add(3 * time.Second)
+			return m, clearStatusAfter(3 * time.Second)
+		}
+	case "backspace":
+		if len(m.exportFilename) > 0 {
+			m.exportFilename = m.exportFilename[:len(m.exportFilename)-1]
+		}
+	default:
+		if len(msg.String()) == 1 {
+			m.exportFilename += msg.String()
 		}
 	}
 	return m, nil
@@ -156,6 +192,11 @@ func (m model) handleNormalKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "/":
 		m.searchActive = true
 		m.searchQuery = ""
+
+	// export
+	case "x":
+		m.exportActive = true
+		m.exportFilename = ""
 
 	// actions
 	case "enter", " ":

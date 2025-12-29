@@ -1,7 +1,12 @@
 package tui
 
 import (
+	"encoding/csv"
 	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -56,6 +61,10 @@ type model struct {
 
 	// state persistence
 	rememberState bool
+
+	// export mode
+	exportActive   bool
+	exportFilename string
 }
 
 type Options struct {
@@ -339,4 +348,49 @@ func (m model) saveState() {
 	if m.rememberState {
 		state.SaveAsync(m.currentState())
 	}
+}
+
+// exportConnections writes visible connections to a file in CSV or TSV format
+func (m model) exportConnections(filename string) error {
+	ext := strings.ToLower(filepath.Ext(filename))
+	delimiter := ','
+	if ext == ".tsv" {
+		delimiter = '\t'
+	}
+
+	file, err := os.Create(filename)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	writer := csv.NewWriter(file)
+	writer.Comma = delimiter
+	defer writer.Flush()
+
+	// write header
+	header := []string{"PID", "PROCESS", "USER", "PROTO", "STATE", "LADDR", "LPORT", "RADDR", "RPORT"}
+	if err := writer.Write(header); err != nil {
+		return err
+	}
+
+	// write visible connections
+	for _, c := range m.visibleConnections() {
+		row := []string{
+			strconv.Itoa(c.PID),
+			c.Process,
+			c.User,
+			c.Proto,
+			c.State,
+			c.Laddr,
+			strconv.Itoa(c.Lport),
+			c.Raddr,
+			strconv.Itoa(c.Rport),
+		}
+		if err := writer.Write(row); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
