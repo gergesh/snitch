@@ -67,7 +67,9 @@ func (m model) renderFilters() string {
 	}
 
 	var right string
-	if m.searchActive {
+	if m.exportActive {
+		right = m.theme.Styles.Warning.Render(fmt.Sprintf("export: %s▌", m.exportFilename))
+	} else if m.searchActive {
 		right = m.theme.Styles.Warning.Render(fmt.Sprintf("/%s▌", m.searchQuery))
 	} else if m.searchQuery != "" {
 		right = m.theme.Styles.Normal.Render(fmt.Sprintf("filter: %s", m.searchQuery))
@@ -203,7 +205,7 @@ func (m model) renderStatusLine() string {
 		return "  " + m.theme.Styles.Warning.Render(m.statusMessage)
 	}
 
-	left := "  " + m.theme.Styles.Normal.Render("t/u proto  l/e/o state  n/N dns  w watch  K kill  s sort  / search  ? help  q quit")
+	left := "  " + m.theme.Styles.Normal.Render("t/u proto  l/e/o state  n/N dns  w watch  K kill  s sort  / search  x export  ? help  q quit")
 
 	// show watched count if any
 	if m.watchedCount() > 0 {
@@ -271,6 +273,7 @@ func (m model) renderHelp() string {
   other
   ─────
   /            search
+  x            export to file (.csv or .tsv)
   r            refresh now
   q            quit
 
@@ -302,6 +305,8 @@ func (m model) renderDetail() string {
 	}{
 		{"process", c.Process},
 		{"pid", fmt.Sprintf("%d", c.PID)},
+		{"cmdline", c.Cmdline},
+		{"cwd", c.Cwd},
 		{"user", c.User},
 		{"protocol", c.Proto},
 		{"state", c.State},
